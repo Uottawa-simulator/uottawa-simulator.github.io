@@ -1750,9 +1750,11 @@ const sel=$('go');Object.keys(NB).filter(n=>NB[n].lx!=null).sort().forEach(n=>{c
 {const o=document.createElement('option');o.value='__stn';o.textContent='uOttawa Station (O-Train)';sel.appendChild(o);const o2=document.createElement('option');o2.value='__canal';o2.textContent='Rideau Canal (skate / kayak)';sel.appendChild(o2);{const ob=document.createElement('option');ob.value='__bt';ob.textContent='BeaverTails hut (Winterlude, winter)';sel.appendChild(ob)}{const ot=document.createElement('option');ot.value='__tim';ot.textContent='Tim Hortons (Learning Crossroads)';sel.appendChild(ot)}const o3=document.createElement('option');o3.value='__lees';o3.textContent='Lees Station (O-Train)';sel.appendChild(o3);const o4=document.createElement('option');o4.value='__field';o4.textContent='Gee-Gees Field';sel.appendChild(o4)}
 sel.onchange=()=>{const n=sel.value;sel.value='';sel.blur();if(!n)return;riding=false;let x,z;if(n=='__bt'){if(season!='winter')setSeason('winter');p.x=W.bt[0]+6;p.z=W.bt[1]+6;return}if(n=='__tim'&&TIM.x!=null){p.x=TIM.x;p.z=TIM.z;return}if(n=='__canal'){const st=along(sStn);let bd=1e9;for(const c of CANAL){const d=Math.hypot(c[0]-st.x,c[1]-st.z);if(d<bd){bd=d;p.x=c[0];p.z=c[1]}}return}if(n=='__field'){p.x=LEES.field[0];p.z=LEES.field[1];return}if(n=='__lees'){const q=along(sLees);x=q.x+Math.cos(q.ang)*9;z=q.z-Math.sin(q.ang)*9}else if(n=='__stn'){const q=along(sStn);x=q.x+Math.cos(q.ang)*9;z=q.z-Math.sin(q.ang)*9}else{x=NB[n].lx;z=NB[n].lz}
  for(let r=0;r<120;r+=2){let ok=false;for(let a=0;a<6.28;a+=.4){const X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r;if(!solid(X,Z)&&!solid(X+1,Z)&&!solid(X,Z+1)){p.x=X;p.z=Z;ok=true;break}}if(ok)break}};
-// ride the O-Train
-function ride(){if(riding){riding=false;const q=along(clamp(rideT===train?ts:T2.ts,0,TL));for(const o of[9,-9,14,-14]){const x=q.x+Math.cos(q.ang)*o,z=q.z-Math.sin(q.ang)*o;if(!solid(x,z)){p.x=x;p.z=z;break}}return}
- for(const t of[train,train2])if(Math.hypot(p.x-t.position.x,p.z-t.position.z)<35){rideT=t;riding=true;break}}
+// ride the O-Train: station-only boarding and alighting
+function stoppedStation(t){const a=t===train?ts:T2.ts,waiting=t===train?tState==='wait':T2.st==='wait';return waiting?[sStn,sLees].find(st=>Math.abs(a-st)<.5):undefined}
+function boardingTrain(){if(flying||window._v38?.state()?.IN||window._v38?.state()?.onBus)return null;let best=null,bd=35;for(const t of [train,train2]){const st=stoppedStation(t);if(st===undefined)continue;const q=along(st),d=Math.hypot(p.x-q.x,p.z-q.z);if(d<bd){best=t;bd=d}}return best}
+function ride(){if(riding){const st=stoppedStation(rideT);if(st===undefined)return;const q=along(st);for(const o of [9,-9,14,-14,20,-20,26,-26]){const x=q.x+Math.cos(q.ang)*o,z=q.z-Math.sin(q.ang)*o;if(land(x,z)&&!solid(x,z)&&!solid(x+1,z)&&!solid(x,z+1)){riding=false;p.x=x;p.z=z;p.y=0;vy=0;return}}return}
+ const t=boardingTrain();if(t){rideT=t;riding=true;vy=0;p.x=t.position.x;p.z=t.position.z;p.y=4.3+t.position.y}}
 window.ride=ride;
 
 // ---------- weather & night
@@ -1946,12 +1948,12 @@ function skyBirds(dt){const show=flying&&season!='winter'&&!night;for(const f of
 function tick(now){const dt=clamp((now-last)/1000,0,.05);last=now;if(window._flash){const f=(now/260|0)%2;_flash.FR.color.setHex(f?0xff2020:0x3a0606);_flash.FB.color.setHex(f?0x0a1240:0x3060ff);_flash.FA.color.setHex(f?0xffa000:0x4a2a00)}updTime(dt);if(window.S27)S27(dt);buildBodies();sound(dt);skyBirds(dt);winterFx(dt);
  // train schedule: run end to end, stopping at uOttawa station each way
  if(tState=='wait'){twait-=dt;if(twait<=0)tState='run'}else{const v=16,prev=ts;ts+=tdir*v*dt;
-  for(const st of[sStn,sLees])if((prev<st&&ts>=st)||(prev>st&&ts<=st)){ts=st;tState='wait';twait=9}
+  for(const st of[sStn,sLees])if((prev<st&&ts>=st)||(prev>st&&ts<=st)){ts=st;tState='wait';twait=18}
   if(ts>=TL+40){ts=TL+40;tdir=-1;tState='wait';twait=5}if(ts<=-40){ts=-40;tdir=1;tState='wait';twait=5}toff+=clamp(-2*tdir-toff,-Math.abs(ts-prev)*.25,Math.abs(ts-prev)*.25)}
  const q=alongX(ts),dq=dep(ts);train.position.set(q.x+Math.cos(q.ang)*toff,.3-dq,q.z-Math.sin(q.ang)*toff);train.rotation.order='YXZ';train.rotation.y=q.ang;train.rotation.x=0;carFit(train,ts);
  // second train on the other track (v52, Gita: two tracks, one each way)
  {const o=T2;if(!o.init){o.init=1;o.ts=sLees}if(o.st=='wait'){o.twait-=dt;if(o.twait<=0)o.st='run'}else{const prev=o.ts;o.ts+=o.tdir*16*dt;
-  for(const st of[sStn,sLees])if((prev<st&&o.ts>=st)||(prev>st&&o.ts<=st)){o.ts=st;o.st='wait';o.twait=9}
+  for(const st of[sStn,sLees])if((prev<st&&o.ts>=st)||(prev>st&&o.ts<=st)){o.ts=st;o.st='wait';o.twait=18}
   if(o.ts>=TL+40){o.ts=TL+40;o.tdir=-1;o.st='wait';o.twait=5}if(o.ts<=-40){o.ts=-40;o.tdir=1;o.st='wait';o.twait=5}o.off+=clamp(-2*o.tdir-o.off,-Math.abs(o.ts-prev)*.25,Math.abs(o.ts-prev)*.25)}
   const q2=alongX(o.ts);train2.position.set(q2.x+Math.cos(q2.ang)*o.off,.3-dep(o.ts),q2.z-Math.sin(q2.ang)*o.off);train2.rotation.order='YXZ';train2.rotation.y=q2.ang;train2.rotation.x=0;carFit(train2,o.ts)}
  // movement
@@ -2000,10 +2002,10 @@ function tick(now){const dt=clamp((now-last)/1000,0,.05);last=now;if(window._fla
  if(snowOn.visible){for(let i=0;i<5400;i+=3){sp[i+1]-=(3+i%5)*dt;sp[i]+=Math.sin(now/900+i)*dt;if(sp[i+1]<0)sp[i+1]+=60}sg.attributes.position.needsUpdate=true;snowOn.position.set(p.x,0,p.z)}
  // labels & location
  let txt=Math.hypot(p.x-LEES.station[0],p.z-LEES.station[1])<320&&p.x>LEES.station[0]-60?'uOttawa Lees campus':Math.hypot(p.x-NB['Morisset Hall (Library)'].lx,p.z-NB['Morisset Hall (Library)'].lz)<480?'uOttawa main campus':'Sandy Hill',bd=60;for(const b of LBL){const d=Math.hypot(p.x-b.x,p.z-b.z);b.sp.visible=d<260;if(d<bd){bd=d;txt='Near '+b.n}}
- const dS=Math.hypot(p.x-along(sStn).x,p.z-along(sStn).z),nearTrain=Math.min(Math.hypot(p.x-train.position.x,p.z-train.position.z),Math.hypot(p.x-train2.position.x,p.z-train2.position.z))<35;
+ const dS=Math.hypot(p.x-along(sStn).x,p.z-along(sStn).z),nearTrain=!!boardingTrain();
  if(dS<45&&!riding)txt='uOttawa Station';if(Math.hypot(p.x-LEES.station[0],p.z-LEES.station[1])<45&&!riding)txt='Lees Station';if(Math.hypot(p.x-LEES.field[0],p.z-LEES.field[1])<70)txt='Gee-Gees Field 🏈';if(riding)txt='Riding the O-Train 🚆';if(onIce)txt='Skating on the '+(p.x>300?'Rideau River':'Rideau Canal')+' ⛸️';if(wheels&&l>.1)txt=(ride2=='bike'?'🚲 ':'🛴 ')+txt;if(flying&&p.y>1)txt='🪽 Flying, '+Math.round(p.y)+' m up';else if(p.y>2&&!riding)txt='On a rooftop';if(onWater)txt='Kayaking on the '+(p.x>300?'Rideau River':'Rideau Canal')+' 🛶';
  if(txt!=locTxt){locTxt=txt;$('loc').textContent=txt}
- $('ridebtn').hidden=!(riding||nearTrain);$('ridebtn').textContent=riding?'Get off (E)':'Board the train (E)';
+ $('ridebtn').hidden=!(riding||nearTrain);$('ridebtn').disabled=riding&&stoppedStation(rideT)===undefined;$('ridebtn').textContent=riding?(stoppedStation(rideT)===undefined?'Next station — stay aboard':'Get off (E)'):'Board the train (E)';
  drawMini();const _hid=cullFar();R.render(S,C);for(const o of _hid)o.visible=true;requestAnimationFrame(tick)}
 addEventListener('resize',()=>{R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()});
 if(location.hash.length>1){const h=location.hash.slice(1).split(',').map(Number);p.x=h[0];p.z=h[1];yaw=h[2];pitch=h[3];dist=h[4];if(h[5])ts=h[5]<0?sStn:h[5];if(h[6]){todMode=23;tod=23;updTime(0,true)}if(h[18]){todMode=h[18];tod=h[18];updTime(0,true)}if(h[13])setSeason(SEAS[h[13]-1]);if(h[15]&&window._beds[h[15]-1]){const b=window._beds[h[15]-1];p.x=b.x-Math.sin(b.a+Math.PI/2)*4;p.z=b.z-Math.cos(b.a+Math.PI/2)*4}if(h[16]){p.x=BV[0].position.x+5;p.z=BV[0].position.z+5}if(h[17]){SIMT=0;let col=0,mov=0,N=h[17],cp=new Set(),PC={};for(let st=0;st<N;st++){SIMT+=100;npcs(.1);traffic(.1);if(st%5||st<50)continue;for(let i=0;i<VEH.length;i++){const a=VEH[i],ua=a.userData;if(ua.v>1)mov++;const ax=Math.sin(a.rotation.y),az=Math.cos(a.rotation.y);
@@ -2125,12 +2127,18 @@ function sayLines(){const L=['Bonjour, hi!','Hi, bonjour!','Merci!','Pardon, sor
  if(Math.random()<.40){const O=[['你好！','谢谢！','吃饭了吗？','去图书馆吗？','加油！','明天见！'],['مرحبا!','شكراً!','كيف حالك؟','يلا!','إلى اللقاء!','صباح الخير'],['سلام!','مرسی!','خوبی؟','بریم کتابخونه؟','خداحافظ!','چه خبر؟'],['¡Hola!','¡Gracias!','¿Qué tal?','¡Vamos!','¡Hasta luego!','¡Qué frío!']];const languages=[...O,...Object.values(PASSERBY_LANGUAGES)];return languages[(Math.random()*languages.length)|0]}   // Gita: some students chat in Chinese, Arabic, Farsi and Spanish; most in English/French
  return L}
 // Conversation requires a nearby listener, not a solitary pedestrian.
-const CHAT_RANGE=8;
-function chatNear(a,b){return a!==b&&Math.abs(a.y-b.y)<3&&Math.hypot(a.x-b.x,a.z-b.z)<=CHAT_RANGE}
-function chatListener(g,people){return (!flying&&!riding&&chatNear(g.position,p))||people.some(h=>h!==g&&h.visible&&chatNear(g.position,h.position))}
-function bubbles(dt){bubT-=dt;if(bubT<=0){bubT=rnd(1.6,3.2);const b=BUB.find(b=>b.t<=0);const people=NPC.concat(PUBP);const cand=people.filter(g=>g.visible&&Math.hypot(g.position.x-p.x,g.position.z-p.z)<32&&chatListener(g,people)&&!BUB.some(b=>b.t>0&&b.g===g));if(b&&cand.length){const g=cand[(Math.random()*cand.length)|0],L=g.userData.pub?['Santé! 🍺','Cheers!','Tchin-tchin!','Une autre?','Bonne bière!','À la tienne!','To finished assignments!','On fête la fin du semestre!','Same time next week?','Cheers to Design Day!']:sayLines(),txt=L[(Math.random()*L.length)|0],t=b.c.getContext('2d');
-   t.clearRect(0,0,416,80);t.font='bold 26px "Trebuchet MS",sans-serif';const tw=Math.min(392,Math.max(120,t.measureText(txt).width+40)),x0=208-tw/2;t.fillStyle='rgba(255,255,255,.96)';t.beginPath();t.roundRect?t.roundRect(x0,4,tw,56,22):t.rect(x0,4,tw,56);t.fill();t.beginPath();t.moveTo(190,58);t.lineTo(208,78);t.lineTo(220,58);t.fill();t.fillStyle='#222';t.textAlign='center';t.fillText(txt,208,41,tw-20);b.sp.material.map.needsUpdate=true;b.t=2.8;b.g=g;b.sp.visible=true}}
- for(const b of BUB){if(b.t<=0)continue;b.t-=dt;if(b.t<=0||!b.g.visible||!chatListener(b.g,NPC.concat(PUBP))){b.sp.visible=false;b.t=0;continue}b.sp.position.set(b.g.position.x,b.g.position.y+2.6*b.g.scale.y/.45+1.4,b.g.position.z)}}
+const CHAT_RANGE=5;
+const chatCooldown=new WeakMap();
+let chatClock=0, pendingReply=null;
+function chatNear(a,b){if(a===b||Math.abs(a.y-b.y)>1.6||Math.hypot(a.x-b.x,a.z-b.z)>CHAT_RANGE)return false;for(let k=1;k<5;k++){const t=k/5;if(solid(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true}
+function outdoorChat(){const st=window._v38?.state();return !flying&&!riding&&!st?.IN&&!st?.onBus}
+function chatListener(g,people){return (outdoorChat()&&chatNear(g.position,p))||people.some(h=>h!==g&&h.visible&&h.parent===g.parent&&chatNear(g.position,h.position))}
+const dialogues82=[['Hi!','Hey! Good to see you.'],['Coffee before class?','Absolutely!'],['Did you see Design Day?','The projects were great!'],['Good luck with exams!','Thanks, you too!'],['Salut ! Ça va ?','Oui, et toi ?'],['On prend un café ?','Bonne idée !'],['Bon courage !','Merci, toi aussi !'],['سلام! خوبی؟','مرسی، تو خوبی؟'],['بریم قهوه بخوریم؟','آره، بریم!'],['موفق باشی!','مرسی، همچنین!'],['مرحباً، كيف حالك؟','بخير، شكراً!'],['هل نذهب لشرب القهوة؟','فكرة رائعة!'],['بالتوفيق!','شكراً، ولك أيضاً!'],['¡Hola! ¿Qué tal?','¡Muy bien, gracias!'],['¿Vamos por un café?','¡Buena idea!'],['¡Suerte con los exámenes!','¡Igualmente!'],['你好！','你好，最近怎么样？'],['去图书馆吗？','好啊！']];
+function showStudentBubble(g,listener,txt){const b=BUB.find(b=>b.t<=0);if(!b)return false;const t=b.c.getContext('2d');t.clearRect(0,0,416,80);t.font='bold 26px Arial,sans-serif';t.direction=/[\u0600-\u06ff]/.test(txt)?'rtl':'ltr';const tw=Math.min(400,Math.max(120,t.measureText(txt).width+40)),x0=208-tw/2;t.fillStyle='rgba(255,255,255,.96)';t.beginPath();t.roundRect?t.roundRect(x0,4,tw,56,22):t.rect(x0,4,tw,56);t.fill();t.beginPath();t.moveTo(190,58);t.lineTo(208,78);t.lineTo(220,58);t.fill();t.fillStyle='#222';t.textAlign='center';t.fillText(txt,208,41,tw-20);b.sp.material.map.needsUpdate=true;b.t=Math.max(2.6,Math.min(4.5,txt.length*.09));b.g=g;b.listener=listener;b.sp.visible=true;return true}
+function pairValid(g,h){return g.visible&&g.parent===S&&(h===P?outdoorChat()&&chatNear(g.position,p):h.visible&&h.parent===S&&chatNear(g.position,h.position))&&Math.hypot(g.position.x-p.x,g.position.z-p.z)<25}
+function bubbles(dt){chatClock+=dt;for(const b of BUB){if(b.t<=0)continue;b.t-=dt;if(b.t<=0||!pairValid(b.g,b.listener)){b.sp.visible=false;b.t=0;continue}b.sp.position.set(b.g.position.x,b.g.position.y+2.6*b.g.scale.y/.45+1.4,b.g.position.z)}
+if(!outdoorChat()){pendingReply=null;return}if(pendingReply){const r=pendingReply;if(!pairValid(r.g,r.h)){pendingReply=null}else if(chatClock>=r.at){showStudentBubble(r.g,r.h,r.text);pendingReply=null}return}
+bubT-=dt;if(bubT>0)return;bubT=rnd(3,6);if(BUB.some(b=>b.t>0))return;const people=NPC.concat(PUBP).filter(g=>g.visible&&g.parent===S&&Math.hypot(g.position.x-p.x,g.position.z-p.z)<25&&(chatCooldown.get(g)||0)<=chatClock);const pairs=[];for(const g of people){if(!g.userData.pub&&pairValid(g,P))pairs.push([g,P]);for(const h of people){if(h!==g&&!!h.userData.pub===!!g.userData.pub&&pairValid(g,h))pairs.push([g,h])}}if(!pairs.length)return;const [g,h]=pairs[(Math.random()*pairs.length)|0];const lines=g.userData.pub?['Cheers!','Santé!']:dialogues82[(Math.random()*dialogues82.length)|0];const text=h===P?(lines[0].includes('?')?'Bonjour, hi!':lines[0]):lines[0];if(showStudentBubble(g,h,text)){chatCooldown.set(g,chatClock+22);if(h!==P){chatCooldown.set(h,chatClock+22);pendingReply={g:h,h:g,text:lines[1],at:chatClock+Math.max(2.8,Math.min(4.7,text.length*.09+.2))}}}}
 
 // ---------- 6. Noon: Peace Tower carillon plays "O Canada" and the Noon Gun fires from Nepean Point (sound arrives late: ~343 m/s)
 let lastTod=tod,gunPuff=null;
@@ -2804,7 +2812,7 @@ function insideTick(dt,now){const R=IN,ix=(KM.d||KM.arrowright?1:0)-(KM.a||KM.ar
 // keys: while inside or on a bus, the campus player stays put; E handles bus / doors before the O-Train
 addEventListener('keydown',e=>{if(typing()||$('uoModal'))return;const k=(e.key||'').toLowerCase();
  if(IN||onBus){KM[k]=1;if(k=='e'&&!e.repeat){IN?leave():getOff()}if(!['h','m','q','n','y','t','r','p','i','?','enter'].includes(k)){e.stopPropagation()}return}
- if(k=='e'&&!e.repeat){const b=busNear();if(b){board(b);e.stopPropagation();return}const pl=placeNear();if(pl){enter(pl);e.stopPropagation();return}}},true);
+ if(k=='e'&&!e.repeat){if(riding||boardingTrain()){ride();e.stopPropagation();return}const b=busNear();if(b){board(b);e.stopPropagation();return}const pl=placeNear();if(pl){enter(pl);e.stopPropagation();return}}},true);
 addEventListener('keyup',e=>{const k=(e.key||'').toLowerCase();KM[k]=0;if(IN||onBus)e.stopPropagation()},true);
 
 // ---------------------------------------------------------------- 👥 other players
@@ -2832,7 +2840,7 @@ function connect(){if(!MPURL||ws)return;try{ws=new WebSocket(MPURL+'?room='+ROOM
   else if(m.t=='say'){const o=RP.get(m.id);if(o&&PHR[m.p]&&chatListener(o.g,NPC.concat(PUBP,RPL)))bubble(o.g,PHR[m.p])}};
  ws.onclose=()=>{ws=null;online=false;for(const id of[...RP.keys()])dropRemote(id);mpHud();setTimeout(connect,retry);retry=Math.min(retry*2,30000)}}
 window.addEventListener('uoChar',e=>{if(ws&&online)ws.send(JSON.stringify({t:'look',name:e.detail.name||'Student',look:e.detail}))});
-function playerHasListener(){return !flying&&!riding&&NPC.concat(PUBP,RPL).some(g=>g.visible&&chatNear(g.position,p))}
+function playerHasListener(){return outdoorChat()&&NPC.concat(PUBP,RPL).some(g=>g.visible&&g.parent===S&&chatNear(g.position,p))}
 function say(i){if(!playerHasListener()){SO.closeModal();SO.toast("Move closer to another character to chat.");return}if(ws&&online)ws.send(JSON.stringify({t:'say',p:i}));bubble(P,PHR[i]);SO.closeModal()}
 function sayMenu(){
  if(!playerHasListener()){SO.toast("Move closer to another character to chat.");return}
@@ -2962,8 +2970,8 @@ const oS=window.S27;window.S27=function(dt){oS&&oS(dt);const now=performance.now
   const room=c.r,scene=room?(IN&&IN.id==room?IN.scene:null):(IN?null:S);if(scene&&g.parent!==scene){g.parent&&g.parent.remove(g);scene.add(g)}g.visible=!!scene&&c.m!=3;
   const mv=c.m==1||(c.m==0&&Math.hypot(c.x-a.x,c.z-a.z)>.05);u.ph+=dt*(mv?10:0);g.position.set(x,y+(mv?Math.abs(Math.sin(u.ph))*.3:0),z);g.rotation.y=a.f+df*k;u.wg.visible=c.m==2;
   if(room&&IN&&IN.floorY)g.position.y=IN.floorY(x,z);u.pt.legs[0].rotation.x=mv?Math.sin(u.ph)*.9:0;u.pt.legs[1].rotation.x=-u.pt.legs[0].rotation.x;
-  if(u.bubT>0){u.bubT-=dt;if(u.bubT<=0&&u.bub){g.remove(u.bub);u.bub=null}}}
- if(P.userData.bubT>0){P.userData.bubT-=dt;if(P.userData.bubT<=0&&P.userData.bub){P.remove(P.userData.bub);P.userData.bub=null}}};
+  if(u.bubT>0){u.bubT=chatListener(g,NPC.concat(PUBP,RPL))?u.bubT-dt:0;if(u.bubT<=0&&u.bub){g.remove(u.bub);u.bub=null}}}
+ if(P.userData.bubT>0){P.userData.bubT=playerHasListener()?P.userData.bubT-dt:0;if(P.userData.bubT<=0&&P.userData.bub){P.remove(P.userData.bub);P.userData.bub=null}}};
 // ---------------------------------------------------------------- 🛍️ real shops, cafés and restaurants (Overture Maps places) + neighbourhood names
 const PLC=[];try{for(const[x,z,t]of JSON.parse($('places').textContent)){const s=spriteText(t,{h:1.5,fg:'#3a1f2b',font:'bold 30px "Trebuchet MS",system-ui,sans-serif'});const r=roofAt(x,z);s.position.set(x,(r>0?r:3)+3.2,z);s.visible=false;S.add(s);PLC.push(s)}}catch(e){}
 const HOODS=[['Côte-de-Sable · Sandy Hill',-67,-633],['University Square',-472,-137],['Golden Triangle',-600,317],['Boushey Square',-916,548]].map(([t,x,z])=>{const s=spriteText(t,{h:14,fg:'#8f001a',bg:'rgba(255,250,243,.85)',font:'bold 40px "Trebuchet MS",system-ui,sans-serif'});s.position.set(x,85,z);s.visible=false;S.add(s);return s});
